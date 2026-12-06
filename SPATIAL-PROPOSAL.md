@@ -2,7 +2,7 @@
 
 Draft of 2026-12-06. The short reply is posted on #114:
 https://github.com/apache/ossie/discussions/114#discussioncomment-20183358.
-Targets Apache Ossie `0.3.0.dev0`. A one-page summary: https://claude.ai/artifact/N9yYTNnGJzpa4qQPdgTqjb
+Targets Apache Ossie `0.3.0.dev0`. A one-page summary: https://mraad.github.io/ossie-spatial-proposal/
 
 This document moves our earlier prototype to Ossie `0.3.0.dev0`. It settles the prototype with
 CARTO's proposal in #114 and CARTO's blog post of 2026-07-21.
