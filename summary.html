@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatial Semantics in Ossie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a proposal document, edited to scan, in the spirit of ASD STE100
+   IDEA a transit authority's service notice: six asks as six stops on one line, smallest first
+   PICTURE the six asks drawn as a widening stair, coloured by state; a time axis for the valid-time rule
+   COLOUR deep green first band, white page, lime-white text on green, coral for what is not done
+   TYPE Inter Tight 700 for headings + Inter for text, JetBrains Mono for keys
+   LAYOUT laptop: title and ask across the top, stair full width below; phone: title, stair, text */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#111a17,#e8efe9);--mute:light-dark(#4b5a55,#9fb0a9);--rule:light-dark(#d6dfdb,#24352f);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--done:light-dark(#00704f,#5fd1a5);--part:light-dark(#b8860b,#e3b74a);--todo:light-dark(#d24a35,#ff8a77);--panel:light-dark(#f2f7f4,#13221d);--code:light-dark(#f4f6f5,#111d19)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);margin:0 0 14px;color:#fff}
+h2{font-size:clamp(24px,3vw,32px);margin:0 0 14px}
+h3{font-size:19px;margin:22px 0 8px}
+p,li{max-width:70ch}
+code{font:14px/1.4 "JetBrains Mono",ui-monospace,monospace;background:var(--code);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:12px 0}
+pre code{background:none;padding:0}
+a{color:inherit;text-underline-offset:3px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.top{background:var(--green);color:var(--lime)}
+.top p{color:var(--lime);font-size:18px;margin:0 0 10px}
+.notice{display:inline-block;background:var(--coral);color:#1a0d0a;font-weight:600;font-size:14px;padding:4px 10px;border-radius:4px;margin-bottom:18px}
+.stair{margin-top:26px;display:grid;gap:8px}
+.step{display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:stretch;gap:10px}
+.num{font:700 22px/1 "Inter Tight",sans-serif;color:#fff;display:flex;align-items:center;justify-content:center}
+.bar{border-radius:5px;padding:10px 14px;color:#0c1a15;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between}
+.bar b{font-size:16px}
+.bar span{font-size:14px}
+.s-done{background:#9be3c3}.s-part{background:#f3d98a}.s-todo{background:#ffb4a6}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:14px;color:var(--lime)}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+nav.scroll{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--rule);display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);font-size:14px;white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute)}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--ink);text-decoration:underline}
+section.band{border-bottom:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.facts{display:grid;gap:10px;margin:8px 0 18px}
+.fact{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:15px}
+.track{height:20px;background:var(--panel);border-radius:3px;overflow:hidden}
+.fill{height:100%;background:var(--green)}
+:root[data-theme=dark] .fill{background:#5fd1a5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .fill{background:#5fd1a5}}
+.val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.panel{background:var(--panel);border-radius:6px;padding:16px 18px}
+.time{display:grid;gap:14px;margin:14px 0}
+.trow{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr);gap:12px;align-items:center}
+.axis{position:relative;height:34px;border-bottom:1px solid var(--mute)}
+.span{position:absolute;top:8px;height:16px;background:var(--green);border-radius:2px}
+:root[data-theme=dark] .span{background:#5fd1a5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .span{background:#5fd1a5}}
+.dot{position:absolute;top:6px;width:20px;height:20px;margin-left:-10px;border-radius:50%;border:3px solid var(--ink);background:var(--bg)}
+.dot.c{background:var(--ink)}
+.ticks{position:relative;height:22px;font-size:13px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+ol.steps li,ul.rules li{margin:6px 0}
+.state{font-size:13px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.st-done{background:#9be3c3;color:#0c1a15}.st-part{background:#f3d98a;color:#0c1a15}.st-todo{background:#ffb4a6;color:#0c1a15}
+footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none;max-width:40%}.fact{grid-template-columns:minmax(0,1fr) 3.4em}.fact .track{grid-column:1/-1;grid-row:2}.trow{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<span class="notice">Draft proposal. 6 December 2026.</span>
+<h1>Spatial semantics in Ossie: one shape for spatial and temporal data</h1>
+<p>CARTO and ArcGIS put the same spatial facts in two different vendor extensions. This proposal gives the spec one shape for these facts, and adds the facts that ArcGIS data needs.</p>
+<p>It targets Apache Ossie <code style="background:#0b5a4d;color:#fff">0.3.0.dev0</code> and replies to discussions #69 and #114. There are six asks, from smallest to largest.</p>
+<div class="stair" id="stair"></div>
+<div class="key"><span><i style="background:#9be3c3"></i>In the reference writer</span><span><i style="background:#f3d98a"></i>Part is in the reference writer</span><span><i style="background:#ffb4a6"></i>Proposed only</span></div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#why">Why the spec</a><a href="#data">ArcGIS data</a><a href="#field">Spatial field</a><a href="#time">Valid time</a><a href="#rel">Relationships</a><a href="#fn">Functions</a><a href="#onto">Ontology</a><a href="#profile">Tokens and profile</a><a href="#map">Two shapes</a><a href="#questions">Questions</a><a href="#evidence">Evidence</a><a href="#next">Steps</a>
+</nav>
+
+<section class="band" id="why"><div class="wrap two">
+<div>
+<h2>The spec must hold these facts, not the extensions</h2>
+<p>Three facts make this change necessary.</p>
+<h3>The vendor registry says so</h3>
+<p><code>extensions/vendors.md</code> says: "Metadata that more than one vendor needs belongs in the core specification." CARTO and ArcGIS both put geometry type, CRS and spatial relationships in their own extensions. A third vendor asked for a common form on #114.</p>
+<h3>Consumers ignore the extensions</h3>
+<p>NVIDIA Auto Ontology reads Ossie through the <code>nvidia</code> converter. That converter has no SQL type for a geometry column. It also ignores each extension that is not its own. Thus the geometry type and the CRS do not get to the agent.</p>
+</div>
+<div>
+<h3>Three changes in <code>0.3.0.dev0</code> make it urgent</h3>
+<ul class="rules">
+<li><b>Cardinality (#794).</b> When <code>cardinality</code> is not there, it is <code>ManyToOne</code>. A spatial or temporal join is many-to-many. Without a <code>ManyToMany</code> value, you cannot write a correct spatial relationship.</li>
+<li><b>Dialects (#817).</b> A consumer can ignore each expression that is not <code>OSSIE_SQL_2026</code>. <code>OSSIE_SQL_2026</code> has no spatial function. Thus a consumer can ignore each spatial metric.</li>
+<li><b>Extended metadata (#287).</b> <code>display_name</code> and <code>hidden</code> can hold ArcGIS field aliases and hidden fields. <code>default_aggregation</code> has no weighted average. Rate fields need one.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="data"><div class="wrap two">
+<div>
+<h2>More than half of ArcGIS layers need more than type and SRID</h2>
+<p>We read 47 file geodatabases from 31 ArcGIS Pro projects with GDAL <code>OpenFileGDB</code>. They hold 202 feature classes. We also read one PODS pipeline database.</p>
+<div class="facts" id="facts"></div>
+<ul class="rules">
+<li><code>type</code> and <code>srid</code> fully describe only 45% of the layers. The other 55% also need <code>has_z</code> or <code>has_m</code>.</li>
+<li>An agent that writes 2D SQL on a <code>PointZM</code> column gets a wrong answer. An agent that reads Z in metres when Z is in US survey feet also gets a wrong answer.</li>
+<li>An EPSG integer cannot identify 9 of the 202 horizontal CRSs. It cannot identify a vertical datum.</li>
+<li>109 layers have Z, but only 42 have a vertical CRS. Thus <code>has_z</code> must not need a vertical CRS.</li>
+<li>In PODS, 71 of 73 tables have a <code>from_date</code> and <code>to_date</code> pair. That is valid time. 72 tables have editor tracking dates. That is transaction time. The semantic model must tell the agent which is which.</li>
+</ul>
+</div>
+<div class="scroll">
+<table>
+<thead><tr><th>Fact</th><th class="n">47 geodatabases</th><th class="n">PODS</th></tr></thead>
+<tbody>
+<tr><td>Feature classes / tables</td><td class="n">202 / 93</td><td class="n">48 / 25</td></tr>
+<tr><td>Geometry has Z</td><td class="n">109</td><td class="n">48</td></tr>
+<tr><td>Geometry has M</td><td class="n">84</td><td class="n">45</td></tr>
+<tr><td>Z or M</td><td class="n">112</td><td class="n">48</td></tr>
+<tr><td>Multipart type</td><td class="n">108</td><td class="n">23</td></tr>
+<tr><td>Vertical CRS on Z</td><td class="n">42</td><td class="n">48</td></tr>
+<tr><td>Horizontal CRS with no EPSG code</td><td class="n">9</td><td class="n">0</td></tr>
+<tr><td>Coded-value / range domains</td><td class="n">428 / 25</td><td class="n">148 / 4</td></tr>
+<tr><td>Relationship classes (all one-to-many)</td><td class="n">46</td><td class="n">112</td></tr>
+<tr><td>Valid-time pair</td><td class="n">not measured</td><td class="n">71 of 73</td></tr>
+<tr><td>Editor tracking dates</td><td class="n">not measured</td><td class="n">72 of 73</td></tr>
+</tbody>
+</table>
+<p style="font-size:14px;color:var(--mute)">The PODS vertical CRS is NAVD88 height in US survey feet. ArcGIS writes it as <code>ESRI:105703</code>. The EPSG code is 6360.</p>
+</div>
+</div></section>
+
+<section class="band" id="field"><div class="wrap two">
+<div>
+<h2>Ask 2: one spatial descriptor on a field</h2>
+<p>A field gets <code>dimension.spatial</code>. The spec gets two new data types: <code>Geometry</code> and <code>Geography</code>. This is CARTO's minimal core, with the facts that 55% of our layers need.</p>
+<pre><code>- name: geometry
+  expression: {sql: geometry}
+  datatype: Geometry
+  dimension:
+    spatial:
+      type: point          # point | line | polygon | geometry | spatial_index
+      multi: false         # the field can hold multipart values
+      has_z: true
+      has_m: true
+      srid: 4326           # EPSG code of the horizontal CRS
+      vertical_srid: 6360  # optional; or vertical_crs: "ESRI:105703"</code></pre>
+<pre><code>- name: h3
+  expression: {sql: h3}
+  datatype: String         # a grid cell keeps its stored type
+  dimension:
+    spatial:
+      type: spatial_index
+      index: {system: h3, resolution: 8, encoding: hex}</code></pre>
+</div>
+<div>
+<h3>Rules</h3>
+<ul class="rules">
+<li>When a field has <code>dimension.spatial</code>, the field is spatial. When it does not, the field is not spatial. This is the rule of #114.</li>
+<li>Each <code>type</code> except <code>spatial_index</code> needs the data type <code>Geometry</code> or <code>Geography</code>.</li>
+<li><code>spatial_index</code> needs <code>index</code> and a data type that is not spatial.</li>
+<li><code>srid</code> describes the column in the dataset's <code>source</code>. It does not describe a copy in a different database.</li>
+<li><code>Geography</code> means geodesic calculation on the ellipsoid of <code>srid</code>.</li>
+<li>For a CRS with no EPSG code, use <code>crs: "ESRI:102039"</code> instead of <code>srid</code>. Use one of the two keys, not both.</li>
+<li>The vertical CRS has the same two forms: <code>vertical_srid</code> or <code>vertical_crs</code>. <code>has_z</code> without a vertical CRS is valid.</li>
+<li>Coordinates are in x, y order: longitude or easting first. The axis order of the EPSG definition does not apply.</li>
+<li><code>encoding</code> is necessary because one H3 cell can be a hex string or a 64-bit integer. A join between the two fails.</li>
+</ul>
+<p>The first pull request does not include rasters, rendering hints or <code>rollup_resolutions</code>. #114 also suggests this.</p>
+</div>
+</div></section>
+
+<section class="band" id="time"><div class="wrap two">
+<div>
+<h2>Ask 3: valid time is half-open, with an optional inclusive end</h2>
+<pre><code>- name: Wells
+  valid_time: {start: entry_date, end: completion_date}   # or {instant: field}
+  periods:                                                  # optional named periods
+    production: {start: production_start_date, end: production_last_date, end_inclusive: true}</code></pre>
+<ul class="rules">
+<li>A valid time is half-open, <code>[start, end)</code>, as a SQL:2011 period. The start belongs to the row. The end does not. Thus two versions of a row that follow each other share no instant.</li>
+<li>The 13 Allen relations compare the ends, so the half-open rule does not change them. The rule changes <code>intersects</code> and <code>disjoint</code>: two periods that only meet do not intersect.</li>
+<li>A null start or end is open. A null geometry satisfies no predicate.</li>
+<li>A relationship names no time fields. It names a period only when the dataset has more than one.</li>
+<li>Transaction time is a different topic. The proposal does not include it.</li>
+</ul>
+</div>
+<div>
+<h3>Many datasets store the last valid day</h3>
+<p>One dataset has 423,520 contract periods with date-only ends. 49% of the end dates are the last day of a month. The next contract at the same site starts the day after the end date 2,667 times, and on the end date 235 times.</p>
+<p>Such a dataset sets <code>end_inclusive: true</code>. The default is <code>false</code>. Only the end has this option. The start is always included.</p>
+<div class="panel">
+<div class="time" id="axis"></div>
+<p style="font-size:14px;margin:0">The end value is 31 January in each row. The circle is open when the end is not included.</p>
+</div>
+<ul class="rules">
+<li>On a <code>Date</code> field, the row is valid for all of the end day. A consumer uses <code>end + 1 day</code> as the exclusive end.</li>
+<li>On a <code>DateTime</code> field, the end instant is included. A consumer compares the end with <code>&lt;=</code>.</li>
+<li>A consumer applies the setting of each dataset before it tests a predicate. Thus two datasets with different settings compare correctly.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="rel"><div class="wrap two">
+<div>
+<h2>Ask 4: a relationship can join on a predicate</h2>
+<p>A relationship can have a <code>spatial</code> block, a <code>temporal</code> block, or both, instead of key columns. The spec gets a new cardinality: <code>ManyToMany</code>.</p>
+<pre><code>relationships:
+- name: wells_near_pipelines
+  from: Wells
+  to: Pipelines
+  cardinality: ManyToMany
+  spatial: {from_field: geometry, to_field: geometry, predicate: within_distance, distance: 500, unit: m}
+- name: concurrent_drilling
+  from: Wells
+  to: Wells
+  cardinality: ManyToMany
+  spatial: {from_field: geometry, to_field: geometry, predicate: within_distance, distance: 2, unit: km}
+  temporal: {predicate: during}
+- name: pipelines_discoveries
+  from: Pipelines
+  to: Discoveries
+  cardinality: ManyToMany
+  spatial: {from_field: geometry, to_field: geometry}   # a possible join; no predicate</code></pre>
+</div>
+<div>
+<h3>Rules</h3>
+<ul class="rules">
+<li>The predicate is optional. Two geometry fields that you can join are useful information. This replies to a comment on #69.</li>
+<li>A predicate reads from <code>from</code> to <code>to</code>. With <code>within</code>, the <code>from</code> geometry is in the <code>to</code> geometry. When a relationship has <code>spatial</code> and <code>temporal</code>, both must be true.</li>
+<li>Spatial predicates: <code>equals</code>, <code>disjoint</code>, <code>intersects</code>, <code>touches</code>, <code>crosses</code>, <code>within</code>, <code>contains</code>, <code>overlaps</code>, <code>covers</code>, <code>covered_by</code>, <code>within_distance</code>. A DE-9IM <code>relate</code> pattern can replace a name.</li>
+<li>Temporal predicates: the 13 Allen relations, and <code>intersects</code>, <code>disjoint</code> and <code>within_time</code>. They need only comparisons and <code>DATEDIFF</code>. <code>OSSIE_SQL_2026</code> has both.</li>
+<li><code>within_distance</code> needs <code>distance</code>. The distance unit is <code>m</code> (default), <code>km</code>, <code>ft</code>, <code>mi</code> or <code>nmi</code>. The distance is geodesic.</li>
+<li><code>within_time</code> needs <code>duration</code>. Its unit is <code>s</code> (default), <code>min</code>, <code>h</code> or <code>d</code>.</li>
+<li>Predicates and distances are 2D. Z and M are not used.</li>
+<li>The two fields can have different CRSs. The consumer transforms one field before the test.</li>
+<li>A consumer that plans joins for metrics must not follow a <code>ManyToMany</code> relationship automatically. It multiplies rows.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="fn"><div class="wrap two">
+<div>
+<h2>Ask 5: spatial functions in <code>OSSIE_SQL_2026</code></h2>
+<p>We recommend a small SQL/MM Part 3 set. With it, a spatial metric can be portable.</p>
+<p><code>ST_Intersects</code> <code>ST_Contains</code> <code>ST_Within</code> <code>ST_Touches</code> <code>ST_Crosses</code> <code>ST_Overlaps</code> <code>ST_Covers</code> <code>ST_CoveredBy</code> <code>ST_Equals</code> <code>ST_Disjoint</code> <code>ST_Relate</code> <code>ST_DWithin</code> <code>ST_Distance</code> <code>ST_Transform</code> <code>ST_Area</code> <code>ST_Length</code> <code>ST_X</code> <code>ST_Y</code> <code>ST_Z</code> <code>ST_M</code></p>
+</div>
+<div>
+<ul class="rules">
+<li>PostGIS has all 20 functions. DuckDB 2.0.0 has all except <code>ST_Relate</code>. We did not examine BigQuery, Snowflake or Databricks.</li>
+<li>Because DuckDB has no <code>ST_Relate</code>, a <code>relate</code> pattern does not work on all engines. The named predicates work on all of them.</li>
+<li>On <code>Geography</code>, distance, length and area are geodesic. On <code>Geometry</code>, they use the units of the CRS. An agent that does not know the type can get degrees.</li>
+<li>Until the spec has this set, our metrics use <code>nonportable_dialects</code>. They are not portable.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="onto"><div class="wrap two">
+<div>
+<h2>Ask 6: the ontology needs a defined formula grammar</h2>
+<p>Our generator writes an ontology with two base concepts. <code>Feature</code> has the DE-9IM relations and GeoSPARQL IRIs. <code>TemporalEntity</code> has the Allen relations and OWL-Time IRIs. Each rule is a concept with <code>derived_by</code>, for example:</p>
+<pre><code>EXISTS ( Wells.within_distance(InServiceGasPipeline, 500.0) )</code></pre>
+<p>Ossie's <code>validate.py</code> accepts this ontology and its mapping. Ossie's ontology converter refuses them, for three reasons:</p>
+<ol class="steps">
+<li>Its grammar has no function call. Thus no spatial or temporal relation can be derived.</li>
+<li>It has no parentheses, no <code>IS NULL</code>, no <code>LIKE</code> and no <code>TIMESTAMP</code> literal.</li>
+<li>It does not let a concept and a dataset have the same name.</li>
+</ol>
+</div>
+<div>
+<h3>The asks to the ontology working group</h3>
+<ul class="rules">
+<li>Define the grammar of <code>derived_by</code> and <code>requires</code> in the ontology spec. Or say that the grammar is <code>OSSIE_SQL_2026</code> over roles. Then rules can use the functions of ask 5.</li>
+<li>Publish a reference geo ontology with <code>Feature</code>, <code>Geometry</code> and <code>TemporalEntity</code>. Then each document does not define its own.</li>
+<li>An ArcGIS subtype or a layer definition query is a concept with <code>extends</code> and <code>derived_by</code>. This needs no change to the spec. It needs only the grammar.</li>
+</ul>
+<p>The ontology spec does not state these converter rules. Its examples use <code>==</code> for equality. Our generator now uses <code>==</code> and <code>!=</code>.</p>
+</div>
+</div></section>
+
+<section class="band" id="profile"><div class="wrap two">
+<div>
+<h2>Ask 1: register <code>ESRI</code>, <code>DUCKDB</code> and <code>OSSIE_GEO</code></h2>
+<p>Each token is a small registry change, as CARTO's #857 was.</p>
+<ul class="rules">
+<li><b><code>ESRI</code></b> is the vendor token. Its extension keeps only ArcGIS facts: native field types, the display field, the subtype field, the feature class path, the precision grid, the service URL, topology and utility network rules. After this proposal, it holds no geometry type, CRS, time or spatial relationship.</li>
+<li><b><code>DUCKDB</code></b> is a dialect token for DuckDB SQL.</li>
+<li><b><code>OSSIE_GEO</code></b> is a shared profile extension. Its name is not a vendor name. Thus CARTO, Esri and others can write the same keys before the spec has them.</li>
+</ul>
+</div>
+<div>
+<h3>What the profile holds now</h3>
+<ul class="rules">
+<li><b>Linear referencing.</b> A route field and a measure field locate a feature. In PODS, 45 of 48 feature classes have M, and 23 point layers have a <code>MEASURE</code> field. A route-and-measure join comes in a later pull request.</li>
+<li><b>Weighted aggregation.</b> A rate rolls up as a weighted average. A count rolls up as a sum. We propose <code>default_aggregation: weighted_avg</code> with <code>weight_field</code>.</li>
+<li><b>Geographic levels.</b> A region contains districts, and a district contains blocks. We propose a dataset-level <code>geographic_level</code>, and the hierarchy from #21.</li>
+</ul>
+<p>Some ArcGIS facts already have a place in <code>0.3.0.dev0</code>: the field alias goes in <code>display_name</code>, and a hidden field goes in <code>extended_metadata.hidden</code>.</p>
+</div>
+</div></section>
+
+<section class="band" id="map"><div class="wrap">
+<h2>Each CARTO key has one proposed key</h2>
+<p>CARTO's discussion and blog post use three forms. This table gives the proposed key for each.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>CARTO (#114 schema / example 2 / blog)</th><th>Proposed</th><th>Note</th></tr></thead>
+<tbody id="maprows"></tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band" id="questions"><div class="wrap two">
+<div>
+<h2>Ten questions for the Ossie project</h2>
+<ol class="steps" id="qs"></ol>
+</div>
+<div>
+<h3>What we suggest to CARTO</h3>
+<p>CARTO brings agents on BigQuery, Snowflake and Databricks, and practice with H3 and Quadbin indexes. ArcGIS brings Z and M, vertical CRSs, domains, subtypes, linear referencing and relationship classes.</p>
+<p>We suggest one pull request for asks 2, 3 and 4, written together. It includes example semantic models from both sides. We also suggest one request to the PostGIS project about the function set of ask 5.</p>
+</div>
+</div></section>
+
+<section class="band" id="evidence"><div class="wrap">
+<h2>The reference writer and the rule engine use most of the core asks</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Part</th><th>Where</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td data-l="Part">Writer and reader: spatial descriptor, valid time, predicate relationships</td><td data-l="Where">layers-json, a public repository on GitHub</td><td data-l="Result">258 tests pass on Ossie <code>0.3.0.dev0</code>.</td></tr>
+<tr><td data-l="Part">Rules as ontology concepts, metrics, mapping, half-open valid time, <code>end_inclusive</code></td><td data-l="Where">Our rule engine</td><td data-l="Result">232 tests pass on DuckDB and GEOS. 21 tests pass on PostGIS.</td></tr>
+<tr><td data-l="Part">Validation of a semantic model</td><td data-l="Where">NorthSea, written by layers-json</td><td data-l="Result"><code>validate.py</code> accepts it with the extended schema. The upstream schema refuses only the proposed keys.</td></tr>
+<tr><td data-l="Part">Valid-time rules in SQL</td><td data-l="Where">28 pairs of periods and instants</td><td data-l="Result">The same result on DuckDB 2.0.0 and PostgreSQL 16.15 with PostGIS 3.6.4. PostgreSQL's range operator <code>&amp;&amp;</code> agrees on all 28 pairs.</td></tr>
+<tr><td data-l="Part">Valid time on PODS</td><td data-l="Where">4 PODS tables, 62 rows</td><td data-l="Result">The same result on both engines. PODS fills no end date, so <code>end_inclusive</code> changes no result.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="two" style="margin-top:22px">
+<div>
+<h3>In the reference writer</h3>
+<ul class="rules">
+<li><b>Core:</b> <code>Geometry</code>, <code>dimension.spatial</code> with <code>type</code>, <code>multi</code> and <code>srid</code>, <code>valid_time</code> with <code>end_inclusive</code>, the <code>spatial</code> and <code>temporal</code> blocks, and <code>ManyToMany</code>.</li>
+<li><b><code>OSSIE_GEO</code>:</b> named <code>periods</code>, a dataset grid index, field units, coded values and ranges.</li>
+<li><b><code>ESRI</code>:</b> <code>has_z</code>, <code>has_m</code> and a WKT CRS, from our File Geodatabase converter.</li>
+</ul>
+</div>
+<div>
+<h3>Proposed only</h3>
+<ul class="rules">
+<li><code>Geography</code>, and <code>has_z</code> and <code>has_m</code> in the core.</li>
+<li><code>crs</code>, <code>vertical_srid</code> and <code>vertical_crs</code>.</li>
+<li>The field-level <code>index</code> with <code>encoding</code>.</li>
+<li><code>from_period</code> and <code>to_period</code>, and the two <code>unit</code> keys.</li>
+<li>The writer reads <code>valid_time</code> from an overlay file. It does not read the time properties of the layer yet.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="next"><div class="wrap two">
+<div>
+<h2>Six steps, one action each</h2>
+<ol class="steps">
+<li><span class="state st-done">Done</span> Post the short reply on #114. It is posted on <a href="https://github.com/apache/ossie/discussions/114#discussioncomment-20183358">6 December 2026</a>.</li>
+<li>Ask CARTO to write asks 2 to 4 with us.</li>
+<li>Open the registry pull request for <code>ESRI</code>, <code>DUCKDB</code> and <code>OSSIE_GEO</code>.</li>
+<li>Open one spec pull request with CARTO for the spatial field, valid time and predicate relationships.</li>
+<li>Send the function set of ask 5 to the PostGIS project.</li>
+<li>Send the formula grammar and the reference geo ontology to the ontology working group.</li>
+</ol>
+<p>Later pull requests: linear referencing, weighted aggregation, and geographic levels with #21.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">A spec pull request changes these files together</h3>
+<p><code>core-spec/spec.md</code>, <code>ossie-schema.json</code>, <code>spec.yaml</code>, <code>python/src/ossie/models.py</code>, <code>validation/validate.py</code>, <code>docs/spec_changes.md</code>, one example, and the converters that keep or ignore the new keys.</p>
+</div>
+</div></section>
+
+<footer>Draft proposal of 6 December 2026. Written in the spirit of ASD STE100: one fact or one instruction in each sentence, and one word for each concept.</footer>
+
+<script>
+{
+const asks=[
+ ["Register three tokens","Registry pull request","part","ESRI and OSSIE_GEO are in use; none is registered",30],
+ ["One spatial descriptor on a field","Spec pull request","part","type, multi, srid in the writer; Z, M and CRS keys proposed",48],
+ ["Valid time on a dataset","Spec pull request","done","valid_time, periods and end_inclusive in the writer and engine",62],
+ ["Relationships on a predicate","Spec pull request","done","spatial, temporal and ManyToMany in the writer",74],
+ ["Spatial functions in OSSIE_SQL_2026","Expression language","todo","metrics use nonportable_dialects until then",88],
+ ["A defined formula grammar for the ontology","Ontology working group","todo","the converter refuses function calls",100]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("stair").innerHTML=asks.map((a,i)=>`<div class="step"><div class="num">${i+1}</div><div class="bar s-${a[2]}" style="width:${a[4]}%"><b>${esc(a[0])}</b><span>${esc(a[1])}. ${esc(a[3])}.</span></div></div>`).join("");
+const facts=[["Z or M",55],["Geometry has Z",54],["Multipart type",53],["Geometry has M",42],["Type and SRID are enough",45]];
+document.getElementById("facts").innerHTML=facts.map(f=>`<div class="fact"><span>${esc(f[0])}</span><div class="track"><div class="fill" style="width:${f[1]}%"></div></div><span class="val">${f[1]}%</span></div>`).join("")+`<p style="font-size:14px;color:var(--mute);margin:0">Share of 202 feature classes in 47 file geodatabases.</p>`;
+const days=["29 Jan","30 Jan","31 Jan","1 Feb","2 Feb"],x=d=>8+d*21;
+const rows=[["Half-open (default)",x(0),x(2),"o"],["end_inclusive on Date",x(0),x(3),"o"],["end_inclusive on DateTime",x(0),x(2),"c"]];
+document.getElementById("axis").innerHTML=rows.map(r=>`<div class="trow"><span style="font-size:15px">${esc(r[0])}</span><div class="axis"><div class="span" style="left:${r[1]}%;width:${r[2]-r[1]}%"></div><div class="dot c" style="left:${r[1]}%"></div><div class="dot ${r[3]==="c"?"c":""}" style="left:${r[2]}%"></div></div></div>`).join("")+`<div class="trow"><span></span><div class="ticks">${days.map((d,i)=>`<span style="left:${x(i)}%">${d}</span>`).join("")}</div></div>`;
+const map=[
+ ["dimension.spatial_data / dimension.spatial / extension spatial_data","dimension.spatial","The #114 rule stays: the key makes the field spatial."],
+ ["type: point, polygon, line, raster, spatial_index","type: point, line, polygon, geometry, spatial_index","raster is not in the first pull request. geometry is for mixed types."],
+ ["(none)","multi, has_z, has_m","55% of ArcGIS layers have Z or M."],
+ ["srid","srid or crs; vertical_srid or vertical_crs","9 CRSs have no EPSG code. 42 layers have a vertical CRS."],
+ ["spatial_index / index / spatial_index","index: {system, resolution, encoding}","encoding: hex string or 64-bit integer."],
+ ["rollup_resolutions / hierarchy {parent, children}","(from system and resolution)",""],
+ ["geographic_level, geographic_hierarchy / geography.level, hierarchy","dataset geographic_level; hierarchy from #21","See the profile."],
+ ["spatial_join {predicate, from_column, to_column} (#69)","relationship spatial {from_field, to_field, predicate?, relate?, distance?, unit?}","The predicate is optional. relate is for DE-9IM."],
+ ["(none)","valid_time with end_inclusive, periods, relationship temporal","PODS: 71 of 73 tables have a valid-time pair."],
+ ["(none)","cardinality: ManyToMany","A predicate join is many-to-many."]];
+document.getElementById("maprows").innerHTML=map.map(r=>`<tr><td data-l="CARTO"><code>${esc(r[0])}</code></td><td data-l="Proposed"><code>${esc(r[1])}</code></td><td data-l="Note">${esc(r[2])}</td></tr>`).join("");
+const qs=[
+ "Is Geography a data type, or is it geodesic: true on a Geometry descriptor?",
+ "How does a model name a CRS with no EPSG code: an AUTHORITY:CODE string, PROJJSON, or not at all?",
+ "Must a predicate relationship state ManyToMany, or does the predicate imply it?",
+ "Where is the time zone of a DateTime field: on valid_time, or on the field in the core?",
+ "Are named periods in the first pull request, or only valid_time?",
+ "Does the spec or only the validator state which predicates are legal for each dimension?",
+ "Must a grid index declare its rollup parents, or are system and resolution enough?",
+ "Are 2D predicates enough, or do pipeline and subsurface data need 3D distance?",
+ "Can the shared profile extension have the name OSSIE_GEO? The OSSIE_ prefix belongs to the project.",
+ "Can the spec have end_inclusive, or must an inclusive end date be a computed field?"];
+document.getElementById("qs").innerHTML=qs.map(q=>`<li>${esc(q)}</li>`).join("");
+}
+</script>
+</body>
+</html>
